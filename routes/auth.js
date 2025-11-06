@@ -129,7 +129,114 @@ router.post('/register', validateRegister, async (req, res) => {
     router.get('/', (req, res) => {
         res.send('Ruta de autenticacion funcionando :D');
     });
-    
 });
+
+router.post('/wpp-login', async (req, res) => {
+        try {
+            const { phone, password } = req.body;
+
+            if (!phone) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'El numero de telefono es obligatorio.'
+                })
+            }
+
+            const user = await db.users.findByPhone(phone);
+
+            if (!user) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Credenciales invalidas.'
+                });
+            }
+
+            const isPasswordValid = await User.comparePassword(password, user.password);
+
+            if (!isPasswordValid) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Credenciales invalidas.'
+                });
+            }
+
+            const payload = {
+                user: {
+                    id: user.id,
+                    phone: user.phone,
+                    name: user.name
+                }
+            }
+
+            const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE });
+
+            res.json({
+                success: true,
+                message: 'Inicio de sesion exitoso.',
+                token: token,
+                user: new User(user).toJSON()
+            });
+        } catch (error) {
+            console.error('Error en /wpp-login:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Error (Muy probablemente) del servidor, contacta a Maik para ver que onda'
+            });
+        }
+    })
+
+    router.post('/wpp-register', async (req, res) => {
+        try {
+            const { phone, password } = req.body;
+
+            if (!phone || !password) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Telefono y contrasena son obligatorios.'
+                });
+            }
+
+            const existingUser = await db.users.findByPhone(phone);
+
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Ya existe una cuenta registrada con ese numero de telefono.'
+                });
+            }
+
+            const hashedPassword = await User.hashPassword(password);
+
+            const newUser = await db.users.create({
+                phone,
+                password: hashedPassword
+            });
+
+            const payload = {
+                user: {
+                    id: newUser.id,
+                    phone: newUser.phone,
+                    name: newUser.name
+                }
+            }
+
+            const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE});
+
+            res.status(201).json({
+                success: true,
+                message: 'Usuario registrado exitosamente.',
+                token: token,
+                user: new User(newUser).toJSON()
+            });
+        } catch (error) {
+            console.error('Error en /wpp-register:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Error (Muy probablemente) del servidor, contacta a Maik para ver que onda'
+            });
+        }
+    });
 
 module.exports = router;

@@ -1,6 +1,14 @@
 const User = require('../models/User');
 
 const validateRegister = (req, res, next) => {
+
+    if(!req.body || Object.keys(req.body).length === 0) {
+        return res.status(400).json({
+            success: false,
+            message: 'No se proporcionaron datos en el cuerpo de la solicitud.'
+        });
+    }
+
     const { name, email, password } = req.body;
     const errors = [];
 

@@ -24,6 +24,9 @@ const db = {
         },
         getAll: () => {
             return global.users;
+        },
+        findByPhone: (phone) => {
+            return global.users.find(user => user.phone === phone);
         }
     }
 }
